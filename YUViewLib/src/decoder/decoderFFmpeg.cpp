@@ -221,8 +221,8 @@ void decoderFFmpeg::copyCurImageToBuffer()
         dst += (nrBytesY + (plane - 1) * nrBytesC);
 
       const auto subsamplingRatios = pixFmt->getSubsamplingRatios();
-      const auto dstLinesize       = frameSize.width / subsamplingRatios.horizontal;
-      const auto height            = frameSize.height / subsamplingRatios.vertical;
+      const auto dstLinesize       = (plane > 0) ? frameSize.width / subsamplingRatios.horizontal : frameSize.width;
+      const auto height            = (plane > 0) ? frameSize.height / subsamplingRatios.vertical : frameSize.height;
       for (int y = 0; y < height; y++)
       {
         memcpy(dst, src, dstLinesize);
