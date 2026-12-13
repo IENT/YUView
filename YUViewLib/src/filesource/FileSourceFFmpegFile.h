@@ -54,8 +54,8 @@ public:
 
   // Load the ffmpeg libraries and try to open the file. The FileSource will install a watcher for
   // the file. Return false if anything goes wrong.
-  bool openFile(const QString &       filePath,
-                QWidget *             mainWindow = nullptr,
+  bool openFile(const QString        &filePath,
+                QWidget              *mainWindow = nullptr,
                 FileSourceFFmpegFile *other      = nullptr,
                 bool                  parseFile  = true);
 
