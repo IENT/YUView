@@ -16,7 +16,8 @@ jobs:
                  {version: 7.0.3, avcodec: 61, avformat: 61, avutil: 59, swresample: 5}
                  ]
         system: [
-                 {os: windows-2025-vs2026,   msystem: UCRT64,     architecture: x86_64}, 
+                 {os: windows-2025-vs2026,   msystem: UCRT64,     architecture: x86_64},
+                 {os: windows-2022,          msystem: UCRT64,     architecture: x86_64},
                  {os: windows-11-vs2026-arm, msystem: clangarm64, architecture: aarch64}
                  ]
     
