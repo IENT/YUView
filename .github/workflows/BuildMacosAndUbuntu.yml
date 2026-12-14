@@ -1,0 +1,77 @@
+name: Build FFmpeg
+
+on:
+  push:
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    continue-on-error: true
+    strategy:
+      matrix:
+        ffmpeg: [
+                 #{version: 9.0.1, avcodec: 63, avformat: 63, avutil: 61, swresample: 7},
+                 #{version: 8.0.1, avcodec: 62, avformat: 62, avutil: 60, swresample: 6},
+                 {version: 7.0.3, avcodec: 61, avformat: 61, avutil: 59, swresample: 5}
+                 ]
+        os: [ubuntu-24.04, ubuntu-26.04, ubuntu-24.04-arm, ubuntu-26.04-arm, macos-26-intel, macos-26]
+    
+    runs-on: ${{ matrix.os }}
+
+    steps:
+
+    - name: Install Nasm
+      uses: ilammy/setup-nasm@v1
+
+    - name: Checkout FFmpeg
+      uses: actions/checkout@v7
+      with:
+        repository: FFmpeg/FFmpeg
+        path: FFmpeg
+        ref: n${{ matrix.ffmpeg.version }}
+
+    - name: Configure
+      run: |
+        cd FFmpeg
+        ./configure --disable-static --enable-shared --disable-debug --disable-everything --disable-doc --enable-decoder=h264 --enable-decoder=aac --enable-demuxer=mov --enable-demuxer=matroska --enable-protocol=file
+
+    - name: Build
+      run: |
+        cd FFmpeg
+        make -j 4
+
+    - name: Package Zip file (macos)
+      if: runner.os == 'macOS'
+      run: |
+        mkdir tempFolder
+        cd tempFolder
+        cp ../FFmpeg/libavcodec/libavcodec.*.dylib .
+        cp ../FFmpeg/libavformat/libavformat.*.dylib .
+        cp ../FFmpeg/libavutil/libavutil.*.dylib .
+        cp ../FFmpeg/libswresample/libswresample.*.dylib .
+        cp ../FFmpeg/libavfilter/libavfilter.*.dylib .
+        cp ../FFmpeg/libavdevice/libavdevice.*.dylib .
+        cp ../FFmpeg/libswscale/libswscale.*.dylib .
+        cp ../FFmpeg/ffmpeg .
+        cp ../FFmpeg/ffprobe .
+
+    - name: Package Zip file (linux)
+      if: runner.os == 'Linux'
+      run: |
+        mkdir tempFolder
+        cd tempFolder
+        cp ../FFmpeg/libavcodec/libavcodec.so.* .
+        cp ../FFmpeg/libavformat/libavformat.so.* .
+        cp ../FFmpeg/libavutil/libavutil.so.* .
+        cp ../FFmpeg/libswresample/libswresample.so.* .
+        cp ../FFmpeg/libavfilter/libavfilter.so.* .
+        cp ../FFmpeg/libavdevice/libavdevice.so.* .
+        cp ../FFmpeg/libswscale/libswscale.so.* .
+        cp ../FFmpeg/ffmpeg .
+        cp ../FFmpeg/ffprobe .
+
+    - uses: actions/upload-artifact@master
+      with:
+        name: ffmpeg-${{ matrix.ffmpeg.version }}-${{ matrix.os }}
+        path: ${{ github.workspace }}/tempFolder/

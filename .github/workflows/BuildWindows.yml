@@ -1,0 +1,77 @@
+name: Build FFmpeg Windows
+
+on:
+  push:
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    continue-on-error: true
+    strategy:
+      matrix:
+        ffmpeg: [
+                 #{version: 9.0.1, avcodec: 63, avformat: 63, avutil: 61, swresample: 7},
+                 #{version: 8.0.1, avcodec: 62, avformat: 62, avutil: 60, swresample: 6},
+                 {version: 7.0.3, avcodec: 61, avformat: 61, avutil: 59, swresample: 5}
+                 ]
+        system: [
+                 {os: windows-2025-vs2026,   msystem: mingw64,    architecture: x86_64}, 
+                 {os: windows-11-vs2026-arm, msystem: clangarm64, architecture: aarch64}
+                 ]
+    
+    runs-on: ${{ matrix.system.os }}
+
+    steps:
+
+    - name: Install MSYS2
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: ${{ matrix.system.msystem }}
+        pacboy: make:p pkgconf:p binutils:p diffutils:p nasm:p yasm:p gcc:p
+
+    - name: Checkout FFmpeg
+      uses: actions/checkout@v7
+      with:
+        repository: FFmpeg/FFmpeg
+        path: FFmpeg
+        ref: n${{ matrix.ffmpeg.version }}
+
+    - name: Configure
+      shell: msys2 {0}
+      run: |
+        cd FFmpeg
+        ./configure --arch=${{ matrix.system.architecture }} --target-os=mingw32 --disable-static --enable-shared --disable-debug --disable-everything --disable-doc --enable-decoder=h264 --enable-decoder=aac --enable-demuxer=mov --enable-demuxer=matroska --enable-protocol=file --pkg-config-flags="--static" --ld=g++ --extra-libs="-pthread" --extra-cflags="-static -static-libstdc++ -static-libgcc" --extra-cxxflags="-static -static-libstdc++ -static-libgcc" --extra-ldflags="-static -static-libstdc++" --disable-d3d11va --disable-dxva2 --disable-vaapi --disable-vdpau 
+
+    - name: Build
+      shell: msys2 {0}
+      run: |
+        cd FFmpeg
+        mingw32-make.exe -j 4
+
+    - name: Package Zip file
+      run: |
+        mkdir tempFolder
+        cd tempFolder
+        cp ../FFmpeg/libavcodec/avcodec-*.dll .
+        cp ../FFmpeg/libavformat/avformat-*.dll .
+        cp ../FFmpeg/libavutil/avutil-*.dll .
+        cp ../FFmpeg/libswresample/swresample-*.dll .
+        cp ../FFmpeg/libavfilter/avfilter-*.dll .
+        cp ../FFmpeg/libavdevice/avdevice-*.dll .
+        cp ../FFmpeg/libswscale/swscale-*.dll .
+        cp ../FFmpeg/ffmpeg.exe .
+        cp ../FFmpeg/ffprobe.exe .
+
+    - name: Print artifact files and version
+      continue-on-error: true
+      run: |
+        cd tempFolder
+        ls
+        ./ffmpeg.exe -version
+        ./ffprobe.exe -version
+
+    - uses: actions/upload-artifact@master
+      with:
+        name: ffmpeg-${{ matrix.ffmpeg.version }}-${{ matrix.system.os }}
+        path: ${{ github.workspace }}/tempFolder/
