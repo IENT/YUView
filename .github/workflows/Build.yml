@@ -28,7 +28,7 @@ jobs:
       if: runner.os	== 'macOS'
       run: |
         brew install --cask cmake
-        brew install qt
+        brew install --cask qt
     - name: Build
       run: |
         cmake -S . -B build -DYUVIEW_BUILD_TESTS=ON
