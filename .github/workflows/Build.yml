@@ -27,7 +27,7 @@ jobs:
     - name: Install Maocos packages
       if: runner.os	== 'macOS'
       run: |
-        brew install cmake
+        brew install --cask cmake
         brew install qt
     - name: Build
       run: |
