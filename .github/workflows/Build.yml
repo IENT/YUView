@@ -19,16 +19,8 @@ jobs:
       with:
         submodules: true
     - run: git fetch --prune --unshallow
-    - name: Install Linux packages
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install qt6-base-dev
-    - name: Install Maocos packages
-      if: runner.os	== 'macOS'
-      run: |
-        brew install --cask cmake
-        brew install --cask qt
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
     - name: Build
       run: |
         cmake -S . -B build -DYUVIEW_BUILD_TESTS=ON
