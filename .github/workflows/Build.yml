@@ -21,6 +21,8 @@ jobs:
     - run: git fetch --prune --unshallow
     - name: Install Qt
       uses: jurplel/install-qt-action@v4
+      with:
+        version: '>=6.8.4'
     - name: Build
       run: |
         cmake -S . -B build -DYUVIEW_BUILD_TESTS=ON
