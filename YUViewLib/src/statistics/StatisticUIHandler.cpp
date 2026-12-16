@@ -48,12 +48,16 @@
 namespace stats
 {
 
-// Activate this if you want to know when what is loaded.
 #define STATISTICS_DEBUG_LOADING 0
-#if STATISTICS_DEBUG_LOADING && !NDEBUG
-#define DEBUG_STATUI qDebug
+#if COMPRESSED_VIDEO_DEBUG_OUTPUT && !NDEBUG
+#include <QDebug>
+#define DEBUG_STATUI(f)                                                                            \
+  do                                                                                               \
+  {                                                                                                \
+    qDebug() << std::source_location::current().function_name() << " " << f;                       \
+  } while (0)
 #else
-#define DEBUG_STATUI(fmt, ...) ((void)0)
+#define DEBUG_STATUI(f) ((void)0)
 #endif
 
 StatisticUIHandler::StatisticUIHandler()
@@ -82,7 +86,7 @@ QLayout *StatisticUIHandler::createStatisticsHandlerControls(bool recreateContro
 
   if (!this->statisticsData)
   {
-    DEBUG_STATUI("StatisticUIHandler::createStatisticsHandlerControls statisticsData not set");
+    DEBUG_STATUI("statisticsData not set");
     return {};
   }
 
@@ -144,8 +148,7 @@ QWidget *StatisticUIHandler::getSecondaryStatisticsHandlerControls(bool recreate
 
     if (!this->statisticsData)
     {
-      DEBUG_STATUI(
-        "StatisticUIHandler::getSecondaryStatisticsHandlerControls statisticsData not set");
+      DEBUG_STATUI("statisticsData not set");
       return {};
     }
 
@@ -210,7 +213,7 @@ void StatisticUIHandler::onStatisticsControlChanged()
 {
   if (!this->statisticsData)
   {
-    DEBUG_STATUI("StatisticUIHandler::onStatisticsControlChanged statisticsData not set");
+    DEBUG_STATUI("statisticsData not set");
     return;
   }
 
@@ -256,7 +259,7 @@ void StatisticUIHandler::onSecondaryStatisticsControlChanged()
 {
   if (!this->statisticsData)
   {
-    DEBUG_STATUI("StatisticUIHandler::onSecondaryStatisticsControlChanged statisticsData not set");
+    DEBUG_STATUI("statisticsData not set");
     return;
   }
 
@@ -318,7 +321,13 @@ void StatisticUIHandler::updateStatisticsHandlerControls()
 {
   if (!this->statisticsData)
   {
-    DEBUG_STATUI("StatisticUIHandler::updateStatisticsHandlerControls statisticsData not set");
+    DEBUG_STATUI("statisticsData not set");
+    return;
+  }
+
+  if (!this->ui.created())
+  {
+    DEBUG_STATUI("statistics controls not created");
     return;
   }
 
@@ -374,11 +383,14 @@ void StatisticUIHandler::updateStatisticsHandlerControls()
       }
     }
 
-    // Delete the spacer items at the bottom.
-    assert(spacerItems[0] != nullptr);
-    ui.gridLayout->removeItem(spacerItems[0]);
-    delete spacerItems[0];
-    spacerItems[0] = nullptr;
+    if (ui2.created())
+    {
+      // Delete the spacer items at the bottom.
+      assert(spacerItems[0] != nullptr);
+      ui.gridLayout->removeItem(spacerItems[0]);
+      delete spacerItems[0];
+      spacerItems[0] = nullptr;
+    }
 
     // Delete all pointers to the widgets. The layout has the ownership and removing the
     // widget should delete it.
@@ -421,7 +433,7 @@ void StatisticUIHandler::updateStatisticsHandlerControls()
       }
     }
 
-    // Create new controls
+    // Create new controls)
     createStatisticsHandlerControls(true);
     if (ui2.created())
       getSecondaryStatisticsHandlerControls(true);
@@ -432,7 +444,7 @@ void StatisticUIHandler::clearStatTypes()
 {
   if (!this->statisticsData)
   {
-    DEBUG_STATUI("StatisticUIHandler::clearStatTypes statisticsData not set");
+    DEBUG_STATUI("statisticsData not set");
     return;
   }
 
@@ -448,7 +460,7 @@ void StatisticUIHandler::onStyleButtonClicked(unsigned id)
 {
   if (!this->statisticsData)
   {
-    DEBUG_STATUI("StatisticUIHandler::onStyleButtonClicked statisticsData not set");
+    DEBUG_STATUI("statisticsData not set");
     return;
   }
 

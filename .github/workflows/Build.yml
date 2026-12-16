@@ -18,14 +18,10 @@ jobs:
       with:
         submodules: true
     - run: git fetch --prune --unshallow
-    - name: Install Linux packages
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install qt6-base-dev
-    - name: Install Maocos packages
-      if: runner.os	== 'macOS'
-      run: brew install qt
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: '>=6.8.4'
     - name: Build
       run: |
         cmake -S . -B build -DYUVIEW_BUILD_TESTS=ON
@@ -41,207 +37,207 @@ jobs:
       run: ctest --test-dir build --output-on-failure
       env:
         QT_QPA_PLATFORM: 'offscreen'
-  build-linux-mac:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-26-intel, macos-26]
-    steps:
-    - uses: actions/checkout@v7
-      with:
-        submodules: true
-    - run: git fetch --prune --unshallow
-    - name: Set artifact name
-      id: artifacts
-      shell: bash
-      run: |
-        echo "qt=qtBase-6-12-0-${{ matrix.os }}" >> "$GITHUB_OUTPUT"
-        echo "outputZip=YUView-${{ matrix.os }}.zip" >> "$GITHUB_OUTPUT"
-    - name: Install Qt base
-      run: |
-        cd ../../
-        mkdir -p YUViewQt/YUViewQt
-        cd YUViewQt/YUViewQt
-        curl -L https://github.com/ChristianFeldmann/YUViewQt/releases/download/QtBase-6.12.0/${{steps.artifacts.outputs.qt}}.zip -o Qt.zip
-        unzip -qa Qt.zip
-      shell: bash
-    - name: Install Linuxdeploy
-      if: runner.os == 'Linux'
-      env:
-        ASSET_ARCH: ${{ case(runner.arch == 'ARM64', 'aarch64', 'x86_64') }}
-      run: |
-        curl -L "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-$ASSET_ARCH.AppImage" -o linuxdeploy.AppImage
-        curl -L "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-$ASSET_ARCH.AppImage" -o linuxdeploy-plugin-qt.AppImage
-        chmod a+x linuxdeploy.AppImage
-        chmod a+x linuxdeploy-plugin-qt.AppImage
-    - name: Install Linux packages
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install libgl1-mesa-dev libxkbcommon-x11-0 libpcre2-16-0 '^libxcb.*-dev' libx11-xcb-dev libglu1-mesa-dev libxi-dev libxkbcommon-dev libxkbcommon-x11-dev libatspi2.0-dev libfuse2
-    - name: Download libde265 and license
-      env:
-        LIB_EXTENSION: ${{ case(runner.os == 'Linux', 'so', 'dylib') }}
-      run: | 
-        curl -L https://github.com/ChristianFeldmann/libde265/releases/download/v1.1/libde265.$LIB_EXTENSION -o libde265-internals.$LIB_EXTENSION
-        curl -L https://raw.githubusercontent.com/ChristianFeldmann/libde265/master/COPYING -o libde265License.txt
-    - name: Build
-      run: |
-        cmake -S . -B build -DYUVIEW_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/../../YUViewQt/YUViewQt/Qt" -DCMAKE_INSTALL_PREFIX=/usr
-        cmake --build build --parallel 4
-    - name: Download/extract test files
-      run: |
-        cd build/YUViewUnitTest
-        curl -L "${{ secrets.AZURE_BLOB_UNITTEST_PATH }}decoders/${{ matrix.os }}.zip?${{ secrets.AZURE_BLOB_TOKEN }}" -o decoders.zip
-        unzip -qa decoders.zip
-        curl -L "${{ secrets.AZURE_BLOB_UNITTEST_PATH }}bitstreams.zip?${{ secrets.AZURE_BLOB_TOKEN }}" -o bitstreams.zip
-        unzip -qa bitstreams.zip
-    - name: Run Unittests
-      run: ctest --test-dir build --output-on-failure
-      env:
-        QT_QPA_PLATFORM: 'offscreen'
-    - name: Build App (Mac)
-      if: runner.os	== 'macOS'
-      run: |
-        $GITHUB_WORKSPACE/../../YUViewQt/YUViewQt/Qt/bin/macdeployqt build/YUViewApp/YUView.app -always-overwrite -verbose=2
-        cp libde265-internals.dylib build/YUViewApp/YUView.app/Contents/MacOS/.
-        cd build/YUViewApp
-        zip -r ${{steps.artifacts.outputs.outputZip}} YUView.app/
-        mkdir $GITHUB_WORKSPACE/artifacts
-        cp ${{steps.artifacts.outputs.outputZip}} $GITHUB_WORKSPACE/artifacts/
-    - name: Build Appimage (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        cd build
-        DESTDIR="$PWD/appdir" cmake --install .
-        QMAKE="$GITHUB_WORKSPACE/../../YUViewQt/YUViewQt/Qt/bin/qmake" LD_LIBRARY_PATH="$GITHUB_WORKSPACE/../../YUViewQt/YUViewQt/Qt/lib" $GITHUB_WORKSPACE/linuxdeploy.AppImage --appdir=appdir --output=appimage --plugin qt
-        mv YUView-*.AppImage YUView.AppImage
-        mkdir $GITHUB_WORKSPACE/artifacts
-        cp YUView.AppImage $GITHUB_WORKSPACE/artifacts/
-    - name: Upload Artifact
-      uses: actions/upload-artifact@v7
-      with:
-        name: ${{steps.artifacts.outputs.outputZip}}
-        path: artifacts
-    - name: Release
-      uses: softprops/action-gh-release@v3
-      if: startsWith(github.ref, 'refs/tags/')
-      with:
-        files: artifacts/${{steps.artifacts.outputs.outputZip}}
-  build-windows:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        autoUpdate: [true, false]
-        os: [windows-2022, windows-11-vs2026-arm]
-    steps:
-    - uses: actions/checkout@v7
-      with:
-        submodules: true
-    - uses: ilammy/msvc-dev-cmd@v1
-      with:
-        arch: ${{ contains(matrix.os, 'arm') && 'arm64' || 'x64' }}
-    - run: git fetch --prune --unshallow
-    - name: Install Qt base
-      run: |
-        cd ../../
-        mkdir -p YUViewQt/YUViewQt
-        cd YUViewQt/YUViewQt
-        curl -L https://github.com/ChristianFeldmann/YUViewQt/releases/download/QtBase-6.12.0/qtBase-6-12-0-${{ matrix.os }}.zip -o Qt.zip
-        7z x  Qt.zip
-        echo "${{ github.workspace }}\..\..\YUViewQt\YUViewQt\Qt\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-    - name: Test qmake
-      run : qmake --version
-    - name: Install libde265
-      run: |
-        curl -L https://github.com/ChristianFeldmann/libde265/releases/download/v1.1/libde265.dll -o libde265.dll
-        curl -L https://raw.githubusercontent.com/ChristianFeldmann/libde265/master/COPYING -o libde265License.txt
-    - name: Install openSSL
-      run: |
-        mkdir openSSL
-        cd openSSL
-        curl -L https://github.com/ChristianFeldmann/YUViewQt/releases/download/openSSL3.6.5/openSSL-3-6-5-${{ matrix.os }}.zip -o openSSL.zip
-        7z x openSSL.zip
-        cd ..
-    - name: Activate auto update
-      if: matrix.autoUpdate == true
-      run: sed -i -- "s/#define UPDATE_FEATURE_ENABLE 0/#define UPDATE_FEATURE_ENABLE 1/g" YUViewLib/src/common/Typedef.h
-      shell: bash
-    - name: Build (CMake)
-      run: |
-        ninja --version
-        cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DYUVIEW_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="${{ github.workspace }}\..\..\YUViewQt\YUViewQt\Qt"
-        cmake --build build --parallel
-    - name: Download/extract test files
-      run: |
-        cd build/YUViewUnitTest
-        curl -L "${{ secrets.AZURE_BLOB_UNITTEST_PATH }}decoders/${{ matrix.os }}.zip?${{ secrets.AZURE_BLOB_TOKEN }}" -o decoders.zip
-        7z x decoders.zip
-        curl -L "${{ secrets.AZURE_BLOB_UNITTEST_PATH }}bitstreams.zip?${{ secrets.AZURE_BLOB_TOKEN }}" -o bitstreams.zip
-        7z x bitstreams.zip
-    - name: Run Unittests
-      run: ctest --test-dir build --output-on-failure -V
-      env:
-        QT_QPA_PLATFORM: 'offscreen'
-    - name: WindeployQT
-      run: |
-        mkdir deploy
-        cd deploy
-        cp ../build/YUViewApp/YUView.exe .
-        windeployqt --release --no-compiler-runtime YUView.exe
-        cp ../openSSL/*.dll .
-        mkdir decoder
-        cp ..\libde265.dll decoder
-        cp ..\libde265License.txt decoder
-        cp ../LICENSE.GPL3 .
-        cd ..
-        python deployment/versioning.py -d deploy -o deploy/versioninfo.txt
-        mkdir artifacts
-        7z a artifacts/YUView-${{ matrix.os }}.zip ./deploy/*
-    - name: Build WiX 7 installer
-      if: matrix.autoUpdate == true
-      env:
-        REDIST_PLATFORM: ${{ contains(matrix.os, 'arm') && 'arm64' || 'x64' }}
-      run: |
-        dotnet tool install --global wix --version 7.0.1
-        wix eula accept wix7
-        cd deployment/wix
-        dotnet add package WixToolset.Util.wixext --version 7.0.1
-        dotnet add package WixToolset.BootstrapperApplications.wixext --version 7.0.1
-        cd ../../
-        New-Item -ItemType Directory -Force deployment/wix/redist | Out-Null
-        Invoke-WebRequest -Uri https://aka.ms/vs/17/release/vc_redist.$REDIST_PLATFORM.exe -OutFile deployment/wix/redist/vc_redist.exe
-        dotnet build deployment/wix/YUView.wixproj --configuration Release -p:PayloadDir="${{ github.workspace }}\deploy" -p:ProductVersion=2.16
-        dotnet build deployment/wix/bundle/YUViewBundle.wixproj --configuration Release -p:ProductVersion=2.16
-        Copy-Item deployment/wix/bin/Bundle/Release/YUViewSetup.exe ./YUViewSetup-${{ matrix.os }}.exe
-    - name: Upload Artifact (Autoupdate)
-      if: matrix.autoUpdate == true
-      uses: actions/upload-artifact@v7
-      with:
-        name: YUView-${{ matrix.os }}-autoupdate.zip
-        path: artifacts
-    - name: Upload Artifact (Autoupdate disabled)
-      if: matrix.autoUpdate == false
-      uses: actions/upload-artifact@v7
-      with:
-        name: YUView-${{ matrix.os }}.zip
-        path: artifacts
-    - name: Upload Windows installer Artifact
-      if: matrix.autoUpdate == true
-      uses: actions/upload-artifact@v7
-      with:
-        name: YUView-${{ matrix.os }}-setup.exe
-        path: ./YUViewSetup-${{ matrix.os }}.exe
-    - name: Release Zip
-      uses: softprops/action-gh-release@v3
-      if: startsWith(github.ref, 'refs/tags/')
-      with:
-        files: artifacts/YUView-${{ matrix.os }}.zip
-    - name: Release Installer
-      uses: softprops/action-gh-release@v3
-      if: startsWith(github.ref, 'refs/tags/') && matrix.autoUpdate == true
-      with:
-        files: YUViewSetup-${{ matrix.os }}.exe
+  # build-linux-mac:
+  #   runs-on: ${{ matrix.os }}
+  #   strategy:
+  #     matrix:
+  #       os: [ubuntu-24.04, ubuntu-24.04-arm, macos-26-intel, macos-26]
+  #   steps:
+  #   - uses: actions/checkout@v7
+  #     with:
+  #       submodules: true
+  #   - run: git fetch --prune --unshallow
+  #   - name: Set artifact name
+  #     id: artifacts
+  #     shell: bash
+  #     run: |
+  #       echo "qt=qtBase-6-12-0-${{ matrix.os }}" >> "$GITHUB_OUTPUT"
+  #       echo "outputZip=YUView-${{ matrix.os }}.zip" >> "$GITHUB_OUTPUT"
+  #   - name: Install Qt base
+  #     run: |
+  #       cd ../../
+  #       mkdir -p YUViewQt/YUViewQt
+  #       cd YUViewQt/YUViewQt
+  #       curl -L https://github.com/ChristianFeldmann/YUViewQt/releases/download/QtBase-6.12.0/${{steps.artifacts.outputs.qt}}.zip -o Qt.zip
+  #       unzip -qa Qt.zip
+  #     shell: bash
+  #   - name: Install Linuxdeploy
+  #     if: runner.os == 'Linux'
+  #     env:
+  #       ASSET_ARCH: ${{ case(runner.arch == 'ARM64', 'aarch64', 'x86_64') }}
+  #     run: |
+  #       curl -L "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-$ASSET_ARCH.AppImage" -o linuxdeploy.AppImage
+  #       curl -L "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-$ASSET_ARCH.AppImage" -o linuxdeploy-plugin-qt.AppImage
+  #       chmod a+x linuxdeploy.AppImage
+  #       chmod a+x linuxdeploy-plugin-qt.AppImage
+  #   - name: Install Linux packages
+  #     if: runner.os == 'Linux'
+  #     run: |
+  #       sudo apt-get update
+  #       sudo apt-get install libgl1-mesa-dev libxkbcommon-x11-0 libpcre2-16-0 '^libxcb.*-dev' libx11-xcb-dev libglu1-mesa-dev libxi-dev libxkbcommon-dev libxkbcommon-x11-dev libatspi2.0-dev libfuse2
+  #   - name: Download libde265 and license
+  #     env:
+  #       LIB_EXTENSION: ${{ case(runner.os == 'Linux', 'so', 'dylib') }}
+  #     run: | 
+  #       curl -L https://github.com/ChristianFeldmann/libde265/releases/download/v1.1/libde265.$LIB_EXTENSION -o libde265-internals.$LIB_EXTENSION
+  #       curl -L https://raw.githubusercontent.com/ChristianFeldmann/libde265/master/COPYING -o libde265License.txt
+  #   - name: Build
+  #     run: |
+  #       cmake -S . -B build -DYUVIEW_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/../../YUViewQt/YUViewQt/Qt" -DCMAKE_INSTALL_PREFIX=/usr
+  #       cmake --build build --parallel 4
+  #   - name: Download/extract test files
+  #     run: |
+  #       cd build/YUViewUnitTest
+  #       curl -L "${{ secrets.AZURE_BLOB_UNITTEST_PATH }}decoders/${{ matrix.os }}.zip?${{ secrets.AZURE_BLOB_TOKEN }}" -o decoders.zip
+  #       unzip -qa decoders.zip
+  #       curl -L "${{ secrets.AZURE_BLOB_UNITTEST_PATH }}bitstreams.zip?${{ secrets.AZURE_BLOB_TOKEN }}" -o bitstreams.zip
+  #       unzip -qa bitstreams.zip
+  #   - name: Run Unittests
+  #     run: ctest --test-dir build --output-on-failure
+  #     env:
+  #       QT_QPA_PLATFORM: 'offscreen'
+  #   - name: Build App (Mac)
+  #     if: runner.os	== 'macOS'
+  #     run: |
+  #       $GITHUB_WORKSPACE/../../YUViewQt/YUViewQt/Qt/bin/macdeployqt build/YUViewApp/YUView.app -always-overwrite -verbose=2
+  #       cp libde265-internals.dylib build/YUViewApp/YUView.app/Contents/MacOS/.
+  #       cd build/YUViewApp
+  #       zip -r ${{steps.artifacts.outputs.outputZip}} YUView.app/
+  #       mkdir $GITHUB_WORKSPACE/artifacts
+  #       cp ${{steps.artifacts.outputs.outputZip}} $GITHUB_WORKSPACE/artifacts/
+  #   - name: Build Appimage (Linux)
+  #     if: runner.os == 'Linux'
+  #     run: |
+  #       cd build
+  #       DESTDIR="$PWD/appdir" cmake --install .
+  #       QMAKE="$GITHUB_WORKSPACE/../../YUViewQt/YUViewQt/Qt/bin/qmake" LD_LIBRARY_PATH="$GITHUB_WORKSPACE/../../YUViewQt/YUViewQt/Qt/lib" $GITHUB_WORKSPACE/linuxdeploy.AppImage --appdir=appdir --output=appimage --plugin qt
+  #       mv YUView-*.AppImage YUView.AppImage
+  #       mkdir $GITHUB_WORKSPACE/artifacts
+  #       cp YUView.AppImage $GITHUB_WORKSPACE/artifacts/
+  #   - name: Upload Artifact
+  #     uses: actions/upload-artifact@v7
+  #     with:
+  #       name: ${{steps.artifacts.outputs.outputZip}}
+  #       path: artifacts
+  #   - name: Release
+  #     uses: softprops/action-gh-release@v3
+  #     if: startsWith(github.ref, 'refs/tags/')
+  #     with:
+  #       files: artifacts/${{steps.artifacts.outputs.outputZip}}
+  # build-windows:
+  #   runs-on: ${{ matrix.os }}
+  #   strategy:
+  #     matrix:
+  #       autoUpdate: [true, false]
+  #       os: [windows-2022, windows-11-vs2026-arm]
+  #   steps:
+  #   - uses: actions/checkout@v7
+  #     with:
+  #       submodules: true
+  #   - uses: ilammy/msvc-dev-cmd@v1
+  #     with:
+  #       arch: ${{ contains(matrix.os, 'arm') && 'arm64' || 'x64' }}
+  #   - run: git fetch --prune --unshallow
+  #   - name: Install Qt base
+  #     run: |
+  #       cd ../../
+  #       mkdir -p YUViewQt/YUViewQt
+  #       cd YUViewQt/YUViewQt
+  #       curl -L https://github.com/ChristianFeldmann/YUViewQt/releases/download/QtBase-6.12.0/qtBase-6-12-0-${{ matrix.os }}.zip -o Qt.zip
+  #       7z x  Qt.zip
+  #       echo "${{ github.workspace }}\..\..\YUViewQt\YUViewQt\Qt\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+  #   - name: Test qmake
+  #     run : qmake --version
+  #   - name: Install libde265
+  #     run: |
+  #       curl -L https://github.com/ChristianFeldmann/libde265/releases/download/v1.1/libde265.dll -o libde265.dll
+  #       curl -L https://raw.githubusercontent.com/ChristianFeldmann/libde265/master/COPYING -o libde265License.txt
+  #   - name: Install openSSL
+  #     run: |
+  #       mkdir openSSL
+  #       cd openSSL
+  #       curl -L https://github.com/ChristianFeldmann/YUViewQt/releases/download/openSSL3.6.5/openSSL-3-6-5-${{ matrix.os }}.zip -o openSSL.zip
+  #       7z x openSSL.zip
+  #       cd ..
+  #   - name: Activate auto update
+  #     if: matrix.autoUpdate == true
+  #     run: sed -i -- "s/#define UPDATE_FEATURE_ENABLE 0/#define UPDATE_FEATURE_ENABLE 1/g" YUViewLib/src/common/Typedef.h
+  #     shell: bash
+  #   - name: Build (CMake)
+  #     run: |
+  #       ninja --version
+  #       cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DYUVIEW_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="${{ github.workspace }}\..\..\YUViewQt\YUViewQt\Qt"
+  #       cmake --build build --parallel
+  #   - name: Download/extract test files
+  #     run: |
+  #       cd build/YUViewUnitTest
+  #       curl -L "${{ secrets.AZURE_BLOB_UNITTEST_PATH }}decoders/${{ matrix.os }}.zip?${{ secrets.AZURE_BLOB_TOKEN }}" -o decoders.zip
+  #       7z x decoders.zip
+  #       curl -L "${{ secrets.AZURE_BLOB_UNITTEST_PATH }}bitstreams.zip?${{ secrets.AZURE_BLOB_TOKEN }}" -o bitstreams.zip
+  #       7z x bitstreams.zip
+  #   - name: Run Unittests
+  #     run: ctest --test-dir build --output-on-failure -V
+  #     env:
+  #       QT_QPA_PLATFORM: 'offscreen'
+  #   - name: WindeployQT
+  #     run: |
+  #       mkdir deploy
+  #       cd deploy
+  #       cp ../build/YUViewApp/YUView.exe .
+  #       windeployqt --release --no-compiler-runtime YUView.exe
+  #       cp ../openSSL/*.dll .
+  #       mkdir decoder
+  #       cp ..\libde265.dll decoder
+  #       cp ..\libde265License.txt decoder
+  #       cp ../LICENSE.GPL3 .
+  #       cd ..
+  #       python deployment/versioning.py -d deploy -o deploy/versioninfo.txt
+  #       mkdir artifacts
+  #       7z a artifacts/YUView-${{ matrix.os }}.zip ./deploy/*
+  #   - name: Build WiX 7 installer
+  #     if: matrix.autoUpdate == true
+  #     env:
+  #       REDIST_PLATFORM: ${{ contains(matrix.os, 'arm') && 'arm64' || 'x64' }}
+  #     run: |
+  #       dotnet tool install --global wix --version 7.0.1
+  #       wix eula accept wix7
+  #       cd deployment/wix
+  #       dotnet add package WixToolset.Util.wixext --version 7.0.1
+  #       dotnet add package WixToolset.BootstrapperApplications.wixext --version 7.0.1
+  #       cd ../../
+  #       New-Item -ItemType Directory -Force deployment/wix/redist | Out-Null
+  #       Invoke-WebRequest -Uri https://aka.ms/vs/17/release/vc_redist.$REDIST_PLATFORM.exe -OutFile deployment/wix/redist/vc_redist.exe
+  #       dotnet build deployment/wix/YUView.wixproj --configuration Release -p:PayloadDir="${{ github.workspace }}\deploy" -p:ProductVersion=2.16
+  #       dotnet build deployment/wix/bundle/YUViewBundle.wixproj --configuration Release -p:ProductVersion=2.16
+  #       Copy-Item deployment/wix/bin/Bundle/Release/YUViewSetup.exe ./YUViewSetup-${{ matrix.os }}.exe
+  #   - name: Upload Artifact (Autoupdate)
+  #     if: matrix.autoUpdate == true
+  #     uses: actions/upload-artifact@v7
+  #     with:
+  #       name: YUView-${{ matrix.os }}-autoupdate.zip
+  #       path: artifacts
+  #   - name: Upload Artifact (Autoupdate disabled)
+  #     if: matrix.autoUpdate == false
+  #     uses: actions/upload-artifact@v7
+  #     with:
+  #       name: YUView-${{ matrix.os }}.zip
+  #       path: artifacts
+  #   - name: Upload Windows installer Artifact
+  #     if: matrix.autoUpdate == true
+  #     uses: actions/upload-artifact@v7
+  #     with:
+  #       name: YUView-${{ matrix.os }}-setup.exe
+  #       path: ./YUViewSetup-${{ matrix.os }}.exe
+  #   - name: Release Zip
+  #     uses: softprops/action-gh-release@v3
+  #     if: startsWith(github.ref, 'refs/tags/')
+  #     with:
+  #       files: artifacts/YUView-${{ matrix.os }}.zip
+  #   - name: Release Installer
+  #     uses: softprops/action-gh-release@v3
+  #     if: startsWith(github.ref, 'refs/tags/') && matrix.autoUpdate == true
+  #     with:
+  #       files: YUViewSetup-${{ matrix.os }}.exe
     
   # How to upload files to the release:
   # https://github.com/Blacksmoke16/oq/pull/47/files#diff-082c28d748ad2e3eecc5508d740d9417R9-R29

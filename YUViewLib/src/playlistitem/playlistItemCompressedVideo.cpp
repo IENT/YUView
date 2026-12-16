@@ -267,7 +267,7 @@ playlistItemCompressedVideo::playlistItemCompressedVideo(const QString      &com
     this->prop.startEndRange = this->inputFileFFmpegLoading->getDecodableFrameLimits();
     DEBUG_COMPRESSED("startEndRange (" << this->prop.startEndRange.first << "x"
                                        << this->prop.startEndRange.second << ")");
-    this->ffmpegCodec = inputFileFFmpegLoading->getVideoStreamCodecID();
+    this->ffmpegCodec = this->inputFileFFmpegLoading->getVideoStreamCodecID();
     DEBUG_COMPRESSED("ffmpeg codec " << this->ffmpegCodec.getCodecName());
     this->prop.sampleAspectRatio =
       this->inputFileFFmpegLoading->getVideoCodecPar().getSampleAspectRatio();

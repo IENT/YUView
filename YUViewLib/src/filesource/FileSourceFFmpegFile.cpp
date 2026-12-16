@@ -179,7 +179,7 @@ QByteArray FileSourceFFmpegFile::getNextUnit(bool getLastDataAgain)
   else if (this->packetDataFormat == PacketDataFormat::OBU)
   {
     SubByteReaderLogging reader(
-        SubByteReaderLogging::convertToByteVector(currentPacketData), nullptr, "", posInData);
+      SubByteReaderLogging::convertToByteVector(currentPacketData), nullptr, "", posInData);
 
     try
     {
@@ -258,8 +258,8 @@ ByteVector FileSourceFFmpegFile::getLhvCData()
       continue;
 
     const std::string searchString = "lhvC";
-    auto              lhvcPos      = std::search(
-        rawFileData.begin(), rawFileData.end(), searchString.begin(), searchString.end());
+    auto              lhvcPos =
+      std::search(rawFileData.begin(), rawFileData.end(), searchString.begin(), searchString.end());
     if (lhvcPos == rawFileData.end())
       continue;
 
@@ -485,14 +485,15 @@ bool FileSourceFFmpegFile::scanBitstream(QWidget *mainWindow)
     return false;
 
   // Create the dialog (if the given pointer is not null)
-  auto maxPTS = this->getMaxTS();
+  const auto maxPTS = this->getMaxTS();
+
   // Updating the dialog (setValue) is quite slow. Only do this if the percent value changes.
   int                              curPercentValue = 0;
   std::unique_ptr<QProgressDialog> progress;
   if (mainWindow != nullptr)
   {
     progress.reset(
-        new QProgressDialog("Parsing (indexing) bitstream...", "Cancel", 0, 100, mainWindow));
+      new QProgressDialog("Parsing (indexing) bitstream...", "Cancel", 0, 100, mainWindow));
     progress->setMinimumDuration(1000); // Show after 1s
     progress->setAutoClose(false);
     progress->setAutoReset(false);
@@ -514,14 +515,15 @@ bool FileSourceFFmpegFile::scanBitstream(QWidget *mainWindow)
     if (progress && progress->wasCanceled())
       return false;
 
-    int newPercentValue = 0;
-    if (maxPTS != 0)
-      newPercentValue = functions::clip(int(this->currentPacket.getPTS() * 100 / maxPTS), 0, 100);
-    if (newPercentValue != curPercentValue)
+    if (progress && maxPTS != 0)
     {
-      if (progress)
+      const auto newPercentValue =
+        functions::clip(int(this->currentPacket.getPTS() * 100 / maxPTS), 0, 100);
+      if (newPercentValue != curPercentValue)
+      {
         progress->setValue(newPercentValue);
-      curPercentValue = newPercentValue;
+        curPercentValue = newPercentValue;
+      }
     }
 
     this->nrFrames++;
@@ -530,7 +532,7 @@ bool FileSourceFFmpegFile::scanBitstream(QWidget *mainWindow)
   DEBUG_FFMPEG("FileSourceFFmpegFile::scanBitstream: Scan done. Found %d frames and %d keyframes.",
                this->nrFrames,
                this->keyFrameList.length());
-  return !progress->wasCanceled();
+  return progress ? !progress->wasCanceled() : true;
 }
 
 void FileSourceFFmpegFile::openFileAndFindVideoStream(QString fileName)
@@ -583,7 +585,7 @@ void FileSourceFFmpegFile::openFileAndFindVideoStream(QString fileName)
     this->frameRate = avgFrameRate.num / double(avgFrameRate.den);
 
   const auto ffmpegPixFormat =
-      this->ff.getAvPixFmtDescriptionFromAvPixelFormat(this->video_stream.getPixelFormat());
+    this->ff.getAvPixFmtDescriptionFromAvPixelFormat(this->video_stream.getPixelFormat());
   this->rawFormat = ffmpegPixFormat.getRawFormat();
   if (this->rawFormat == video::RawFormat::YUV)
     this->pixelFormat_yuv = ffmpegPixFormat.getPixelFormatYUV();

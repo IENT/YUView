@@ -220,13 +220,15 @@ void decoderFFmpeg::copyCurImageToBuffer()
       if (plane > 0)
         dst += (nrBytesY + (plane - 1) * nrBytesC);
 
-      const auto subsamplingRatios = pixFmt->getSubsamplingRatios();
-      const auto dstLinesize       = frameSize.width / subsamplingRatios.horizontal;
-      const auto height            = frameSize.height / subsamplingRatios.vertical;
-      for (int y = 0; y < height; y++)
+      const auto planeSize      = component == video::yuv::Component::Luma
+                                    ? frameSize
+                                    : getSubsampledSize(frameSize, pixFmt->getSubsampling());
+      const auto nrBytesPerLine = planeSize.width * nrBytesPerSample;
+
+      for (int y = 0; y < planeSize.height; y++)
       {
-        memcpy(dst, src, dstLinesize);
-        dst += dstLinesize;
+        memcpy(dst, src, nrBytesPerLine);
+        dst += nrBytesPerLine;
         src += srcLinesize;
       }
     }
