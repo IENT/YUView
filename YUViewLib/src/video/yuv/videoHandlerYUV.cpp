@@ -1798,7 +1798,7 @@ inline void YUVPlaneToRGB_410(const Size           size,
   {
     // Get the current U/V samples for this y line and the next one (_NL)
     const int srcIdxUV0 = y * wq;
-    const int srcIdxUV1 = (y + 1) * wq;
+    const int srcIdxUV1 = std::min(y + 1, hq - 1) * wq;
     int       curU      = getValueFromSource(srcU, srcIdxUV0 * inValSkip, bps, endianness);
     int       curV      = getValueFromSource(srcV, srcIdxUV0 * inValSkip, bps, endianness);
     int       curU_NL =
